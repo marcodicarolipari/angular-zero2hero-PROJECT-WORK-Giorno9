@@ -1,0 +1,64 @@
+<!-- app/features/account/dashboard/account-dashboard.component.html -->
+
+<!-- Widget saldo: caricato immediatamente (critico per l'UX bancaria) -->
+<app-balance-widget
+  [saldo]="accountData.saldo"
+  [titolare]="accountData.titolare"
+/>
+
+<!-- Widget movimenti recenti: caricato in idle (non critico al primo render) -->
+@defer (on idle) {
+  <!-- Contenuto caricato quando il browser non è occupato -->
+  <app-recent-transactions [accountId]="accountData.id" />
+} @placeholder {
+  <!-- Mostrato PRIMA del caricamento: occupa lo spazio per evitare layout shift -->
+  <div
+    class="widget-skeleton"
+    style="height: 300px; background: #f0f0f0; border-radius: 8px"
+  >
+    <p>Caricamento movimenti...</p>
+  </div>
+} @loading (minimum 300ms) {
+  <!-- Mostrato DURANTE il download del bundle JavaScript del componente -->
+  <!-- minimum 300ms: evita il flash se il caricamento è molto rapido -->
+  <div class="loading-spinner">
+    <span class="spinner"></span> Scaricamento modulo...
+  </div>
+} @error {
+  <!-- Mostrato se il caricamento del bundle fallisce (es. rete offline) -->
+  <div class="error-card">
+    <p>⚠️ Impossibile caricare i movimenti. Riprova più tardi.</p>
+    <button (click)="retryLoad()">Riprova</button>
+  </div>
+}
+
+<!-- Widget grafico investimenti: caricato solo quando entra nel viewport -->
+<!-- Questo componente importa una libreria di charting da 200KB -->
+<!-- Con @defer (on viewport), quei 200KB vengono scaricati solo se l'utente fa scroll -->
+@defer (on viewport) {
+  <app-investment-chart [portfolioId]="accountData.portfolioId" />
+} @placeholder {
+  <!-- Placeholder con dimensioni precise per evitare Cumulative Layout Shift -->
+  <div class="chart-placeholder" style="height: 400px; width: 100%">
+    <p class="placeholder-text">
+      📈 Grafico investimenti disponibile con scroll
+    </p>
+  </div>
+}
+
+<!-- Widget polizze: caricato solo al primo click sull'area -->
+@defer (on interaction) {
+  <app-insurance-summary [customerId]="accountData.customerId" />
+} @placeholder {
+  <div class="insurance-card-placeholder" (click)="(void 0)">
+    <p>🛡️ Clicca per caricare il riepilogo polizze</p>
+  </div>
+}
+
+<!-- Widget notifiche: caricato solo quando una condizione è vera -->
+<!-- Utile per funzionalità premium: mostrato solo agli utenti con tier "gold" -->
+@defer (when accountData.tier === 'gold') {
+  <app-premium-notifications [accountId]="accountData.id" />
+} @placeholder {
+  <!-- Nessun placeholder: il widget non occupa spazio se non caricato -->
+}
